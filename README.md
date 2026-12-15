@@ -1,4 +1,15 @@
+<div align="center">
+
 # Better-RTP
+
+**A server-side random teleport menu for NeoForge.**
+
+![Minecraft version](https://img.shields.io/badge/minecraft-1.21.1-62B47A)
+![Loader](https://img.shields.io/badge/loader-NeoForge-F16436)
+![Server-side](https://img.shields.io/badge/side-server--side-4FACFE)
+[![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
+
+</div>
 
 An `/rtp` menu for your Minecraft server. Players can teleport to a random spot, or pick a biome or structure to travel to.
 
