@@ -9,6 +9,7 @@
 [![Loader](https://img.shields.io/badge/loader-NeoForge-F16436)](https://github.com/sennecools/Better-RTP)
 ![Side](https://img.shields.io/badge/side-server--side-4FACFE)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
+[![Build](https://github.com/sennecools/Better-RTP/actions/workflows/build.yml/badge.svg)](https://github.com/sennecools/Better-RTP/actions/workflows/build.yml)
 
 </div>
 
