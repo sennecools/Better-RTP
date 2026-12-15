@@ -1,25 +1,27 @@
+<!-- github-only -->
 <div align="center">
 
 # Better-RTP
 
-**A server-side random teleport menu for NeoForge.**
+**A random teleport menu with biome and structure search for NeoForge servers.**
 
-![Minecraft version](https://img.shields.io/badge/minecraft-1.21.1-62B47A)
-![Loader](https://img.shields.io/badge/loader-NeoForge-F16436)
-![Server-side](https://img.shields.io/badge/side-server--side-4FACFE)
+[![Minecraft version](https://img.shields.io/badge/minecraft-1.21.1-62B47A)](https://github.com/sennecools/Better-RTP)
+[![Loader](https://img.shields.io/badge/loader-NeoForge-F16436)](https://github.com/sennecools/Better-RTP)
+![Side](https://img.shields.io/badge/side-server--side-4FACFE)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
 </div>
 
-An `/rtp` menu for your Minecraft server. Players can teleport to a random spot, or pick a biome or structure to travel to.
+<!-- /github-only -->
+Better-RTP adds an `/rtp` chest menu to your server. Players can jump to a random spot, or pick a biome or structure and
+get sent there. Biomes and structures from mods and datapacks show up automatically.
 
-**Minecraft 1.21.1** · **NeoForge** · **Java 21** · Server-only (no client install needed)
+**Minecraft 1.21.1** · **NeoForge 21.1.234 or newer** · **Java 21** · Server-side, no client install needed
 
 ## Features
 
-- **Chest menu** with biome and structure lists, mod filter and name search.
-- **Works with modded worlds:** biomes and structures added by mods and datapacks show up too.
-- **Modded menu icons:** a modded biome or structure is shown with an item from its own mod.
+- **Chest menu** with biome and structure lists, a mod filter and name search.
+- **Modded worlds:** biomes and structures added by mods and datapacks are listed, and shown with an item from their own mod.
 - **Prices and cooldowns** set separately for random, biome and structure teleports.
 - **Structure tiers:** make end cities, strongholds or boss structures cost more.
 - **Blacklist** destinations by ID, tag or wildcard.
@@ -39,19 +41,12 @@ An `/rtp` menu for your Minecraft server. Players can teleport to a random spot,
 
 Everyone can teleport. Operators (level 2) skip the warmup and cooldown but still pay.
 
-## Optional Integrations
+If another mod already owns `/rtp`, use `/betterrtp`, or set `overrideRtp` to `true` and restart.
 
-- **[SimpleEconomy](https://github.com/sennecools/SimpleEconomy):** charges coins for teleports. Without it, every teleport is free.
-- **[Better Leveling](https://github.com/sennecools/Better-Leveling):** higher levels get shorter cooldowns.
-- **FTB Chunks:** players never land in claimed chunks.
+## Installation
 
-Money is only taken once a landing spot is found, and refunded if the teleport fails. If SimpleEconomy or FTB Chunks
-is installed but incompatible, Better-RTP refuses the affected teleports instead of ignoring the mod.
-
-## Installation & Configuration
-
-1. Put the JAR in the server's `mods/` folder (NeoForge 21.1.234 or newer in the 21.1 line).
-2. Start the server to create `config/betterrtp.json`.
+1. Put the JAR in the server's `mods/` folder.
+2. Start the server once to create `config/betterrtp.json`.
 3. Edit it, then run `/betterrtp reload`.
 
 | Setting | Default |
@@ -65,17 +60,39 @@ is installed but incompatible, Better-RTP refuses the affected teleports instead
 | `blacklist` | empty |
 | `iconOverrides` | empty |
 
-Menu icons come from the destination's mod: an item named like it, else the mod's creative tab icon. Vanilla and
-datapack-only destinations use vanilla items. To choose one yourself:
+Menu icons come from the destination's mod: an item named like it, otherwise the mod's creative tab icon. Vanilla and
+datapack-only destinations use vanilla items. To pick one yourself:
 
 ```json
 "iconOverrides": { "cataclysm:soul_black_smith": "cataclysm:monstrous_horn" }
 ```
 
-If another mod already has `/rtp`, use `/betterrtp`, or set `overrideRtp` to `true` and restart.
+Very rare destinations are not always found. Raise `samples` to search harder. Landing checks do not cover mobs or every
+modded hazard, and pre-generating your world helps performance.
 
-Good to know: very rare destinations are not always found (raise `samples` to search harder), and landing checks do not
-cover mobs or every modded hazard. Pre-generating your world helps performance.
+## Optional Integrations
+
+- **[SimpleEconomy](https://modrinth.com/mod/simple-economies):** charges coins for teleports. Without it, every teleport is free.
+- **[Better Leveling](https://github.com/sennecools/Better-Leveling):** higher levels get shorter cooldowns.
+- **FTB Chunks:** players never land in claimed chunks.
+
+Money is only taken once a landing spot is found, and it is refunded if the teleport fails. If SimpleEconomy or FTB
+Chunks is installed but incompatible, Better-RTP refuses the affected teleports instead of ignoring the mod.
+
+## Support
+
+Bug reports and ideas go to the [issue tracker](https://github.com/sennecools/Better-RTP/issues). Please include your
+Minecraft version and `latest.log`.
+
+## Related Mods
+
+Part of a small set of server-side mods that work alone and pick each other up when installed together:
+[SimpleEconomy](https://modrinth.com/mod/simple-economies) for money and shops,
+[Better Leveling](https://github.com/sennecools/Better-Leveling) for levels and daily challenges,
+[Better Discord Link](https://github.com/sennecools/Better-Discord-Link) for the Discord bridge and
+[Better TabList](https://modrinth.com/mod/better-tablist) for the tab list.
+
+<!-- modrinth-end -->
 
 ## Building
 
