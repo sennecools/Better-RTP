@@ -28,6 +28,14 @@ get sent there. Biomes and structures from mods and datapacks show up automatica
 - **Warmup** that cancels when a player moves or takes damage.
 - **Safer landings:** avoids lava, fire and other common hazards.
 
+## Screenshots
+
+| Hub | Structure search |
+|:-:|:-:|
+| ![The /rtp hub menu](docs/screenshots/rtp-hub.png) | ![Structure search entry with its tooltip](docs/screenshots/rtp-structures.png) |
+
+![Biome list with a price and a level-based cooldown tooltip](docs/screenshots/rtp-biomes.png)
+
 ## Commands
 
 | Command | What it does |
