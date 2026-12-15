@@ -8,8 +8,10 @@ import com.betterrtp.pricing.Rate;
 import com.betterrtp.pricing.Tier;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 public record Settings(
         int minRadius,
@@ -23,9 +25,11 @@ public record Settings(
         Rate biome,
         Rate structure,
         List<Tier> tiers,
-        Patterns blacklist) {
+        Patterns blacklist,
+        Map<String, String> iconOverrides) {
 
     private static final int WORLD_LIMIT = 29_999_984;
+    private static final Pattern ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
 
     public Settings {
         require(minRadius >= 0 && maxRadius > minRadius && maxRadius <= WORLD_LIMIT,
@@ -40,6 +44,10 @@ public record Settings(
         tiers = List.copyOf(tiers);
         require(tiers.stream().map(Tier::name).distinct().count() == tiers.size(), "tier names must be unique");
         Objects.requireNonNull(blacklist, "blacklist");
+        iconOverrides = Map.copyOf(iconOverrides);
+        iconOverrides.forEach((destination, item) -> require(ID.matcher(destination).matches()
+                        && ID.matcher(item).matches(),
+                "iconOverrides must map namespace:id to namespace:item, got " + destination + " -> " + item));
     }
 
     public static Settings defaults() {
@@ -55,7 +63,8 @@ public record Settings(
                         new Tier("trial_chambers", new Rate(1000, 300), new Patterns(Set.of("minecraft:trial_chambers"))),
                         new Tier("modded_boss", new Rate(2500, 900), new Patterns(Set.of("*:*boss*"))),
                         new Tier("modded_dungeon", new Rate(1000, 300), new Patterns(Set.of("*:*dungeon*")))),
-                new Patterns(Set.of()));
+                new Patterns(Set.of()),
+                Map.of());
     }
 
     public long price(Destination destination) {

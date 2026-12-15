@@ -18,6 +18,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 final class ConfigJson {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
@@ -41,6 +42,7 @@ final class ConfigJson {
         root.add("structure", GSON.toJsonTree(s.structure()));
         root.add("blacklist", GSON.toJsonTree(s.blacklist().values().stream().sorted().toList()));
         root.add("tiers", GSON.toJsonTree(s.tiers().stream().map(ConfigJson::tier).toList()));
+        root.add("iconOverrides", GSON.toJsonTree(new TreeMap<>(s.iconOverrides())));
         return GSON.toJson(root) + "\n";
     }
 
@@ -60,6 +62,9 @@ final class ConfigJson {
         help.addProperty("blacklist", "Never offered: \"namespace:id\" or \"#namespace:tag\", * is a wildcard.");
         help.addProperty("tiers", "Structure tiers, first match wins; match uses blacklist patterns. "
                 + "Tiers and blacklist are exactly what is listed; other omitted settings use built-in defaults.");
+        help.addProperty("iconOverrides", "Menu icon per biome or structure ID, such as "
+                + "{\"cataclysm:soul_black_smith\": \"cataclysm:monstrous_horn\"}. "
+                + "Others are picked from the destination's mod.");
         return help;
     }
 
@@ -88,7 +93,8 @@ final class ConfigJson {
                 rate(root.table("biome"), defaults.biome()),
                 rate(root.table("structure"), defaults.structure()),
                 root.tables("tiers").stream().map(ConfigJson::tier).toList(),
-                new Patterns(root.strings("blacklist")));
+                new Patterns(root.strings("blacklist")),
+                root.stringMap("iconOverrides"));
         root.done();
         return settings;
     }
@@ -232,6 +238,15 @@ final class ConfigJson {
                     throw invalid(key, "must contain only strings");
                 }
                 strings.add(string);
+            }
+            return strings;
+        }
+
+        Map<String, String> stringMap(String key) {
+            Map<String, String> strings = new LinkedHashMap<>();
+            Table table = table(key);
+            for (String name : List.copyOf(table.values.keySet())) {
+                strings.put(name, table.string(name));
             }
             return strings;
         }

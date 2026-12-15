@@ -15,6 +15,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -36,6 +37,7 @@ public final class BetterRtp {
         // Lowest priority so that another mod's /rtp already exists when it is claimed.
         events.addListener(EventPriority.LOWEST, this::registerCommands);
         events.addListener(this::serverStarting);
+        events.addListener(this::serverStarted);
         events.addListener(this::serverTick);
         events.addListener(this::serverStopping);
         events.addListener(this::playerLoggedOut);
@@ -61,6 +63,11 @@ public final class BetterRtp {
         controller = new Controller(config);
     }
 
+    // Registries and tags are complete only once the server has started.
+    private void serverStarted(ServerStartedEvent event) {
+        Catalog.reload(event.getServer(), config.get().iconOverrides());
+    }
+
     private void serverTick(ServerTickEvent.Post event) {
         if (controller != null) {
             controller.tick();
@@ -78,7 +85,7 @@ public final class BetterRtp {
     // A sync without a player follows a resource reload; a player join leaves the registries unchanged.
     private void datapackSync(OnDatapackSyncEvent event) {
         if (event.getPlayer() == null) {
-            Catalog.clear();
+            Catalog.reload(event.getPlayerList().getServer(), config.get().iconOverrides());
         }
     }
 

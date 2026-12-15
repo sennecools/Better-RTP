@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -90,6 +91,15 @@ class ConfigStoreTest {
     }
 
     @Test
+    void iconOverridesAreReadAndDefaultToNone() throws IOException {
+        ConfigStore store = storeWith("{\"iconOverrides\": {\"cataclysm:soul_black_smith\": \"cataclysm:monstrous_horn\"}}");
+        store.reload();
+
+        assertEquals(Map.of("cataclysm:soul_black_smith", "cataclysm:monstrous_horn"), store.get().iconOverrides());
+        assertEquals(Map.of(), Settings.defaults().iconOverrides());
+    }
+
+    @Test
     void tiersAndBlacklistAreExactlyWhatTheFileSays() throws IOException {
         ConfigStore store = storeWith("{\"samples\": 8}");
         store.reload();
@@ -127,7 +137,12 @@ class ConfigStoreTest {
                 "{\"blacklist\": [1]}",
                 "{\"tiers\": [{\"name\": \"a\", \"price\": 1, \"cooldownSeconds\": 1}]}",
                 "{\"tiers\": [{\"name\": \"a\", \"price\": 1, \"cooldownSeconds\": 1, \"match\": []}]}",
-                "{\"tiers\": [" + tier + ", " + tier + "]}")) {
+                "{\"tiers\": [" + tier + ", " + tier + "]}",
+                "{\"iconOverrides\": []}",
+                "{\"iconOverrides\": {\"mod:a\": 1}}",
+                "{\"iconOverrides\": {\"mod:a\": \"bell\"}}",
+                "{\"iconOverrides\": {\"village\": \"minecraft:bell\"}}",
+                "{\"iconOverrides\": {\"mod:a\": \"mod:Not Valid\"}}")) {
             Files.writeString(file(), bad);
             assertThrows(IllegalArgumentException.class, store::reload, bad);
             assertEquals(previous, store.get(), bad);

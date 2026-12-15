@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Modded biomes and structures show an item from their own mod in the menu.
+- New `iconOverrides` setting to choose the icon of a biome or structure.
+
 ## 1.0.0
 
 First release, for NeoForge 1.21.1. Server-side only.

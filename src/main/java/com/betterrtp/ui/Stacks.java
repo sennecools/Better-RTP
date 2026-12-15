@@ -41,7 +41,7 @@ final class Stacks {
     }
 
     static Item item(Destination destination) {
-        return BuiltInRegistries.ITEM.getOptional(ResourceLocation.withDefaultNamespace(destination.icon()))
+        return BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse(destination.icon()))
                 .orElse(Items.FILLED_MAP);
     }
 }

@@ -19,6 +19,7 @@ An `/rtp` menu for your Minecraft server. Players can teleport to a random spot,
 
 - **Chest menu** with biome and structure lists, mod filter and name search.
 - **Works with modded worlds:** biomes and structures added by mods and datapacks show up too.
+- **Modded menu icons:** a modded biome or structure is shown with an item from its own mod.
 - **Prices and cooldowns** set separately for random, biome and structure teleports.
 - **Structure tiers:** make end cities, strongholds or boss structures cost more.
 - **Blacklist** destinations by ID, tag or wildcard.
@@ -62,6 +63,14 @@ is installed but incompatible, Better-RTP refuses the affected teleports instead
 | `structure` | 150 coins, 120 s cooldown |
 | `tiers` | rarer structures cost 1000 to 2500 coins |
 | `blacklist` | empty |
+| `iconOverrides` | empty |
+
+Menu icons come from the destination's mod: an item named like it, else the mod's creative tab icon. Vanilla and
+datapack-only destinations use vanilla items. To choose one yourself:
+
+```json
+"iconOverrides": { "cataclysm:soul_black_smith": "cataclysm:monstrous_horn" }
+```
 
 If another mod already has `/rtp`, use `/betterrtp`, or set `overrideRtp` to `true` and restart.
 

@@ -2,6 +2,7 @@ package com.betterrtp.mc;
 
 import com.betterrtp.core.Destination;
 import com.betterrtp.core.Icons;
+import com.betterrtp.core.ModIcons;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -12,16 +13,26 @@ import java.util.WeakHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.minecraft.core.Holder;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class Catalog {
+    private static final Logger LOGGER = LoggerFactory.getLogger(Catalog.class);
     private static final Comparator<Destination> ORDER =
             Comparator.comparing(Destination::name).thenComparing(Destination::id);
     // Cached values must never reference their level, or the weak key could not be collected.
     private static final Map<ServerLevel, Map<Destination.Kind, List<Destination>>> CACHE = new WeakHashMap<>();
+    // Present while a server runs.
+    private static ModIcons icons;
 
     private Catalog() {}
 
@@ -30,8 +41,33 @@ public final class Catalog {
                 .computeIfAbsent(kind, requested -> build(world, requested));
     }
 
+    /** Resolves every icon up front; runs on server start and after a datapack or config reload. */
+    public static synchronized void reload(MinecraftServer server, Map<String, String> iconOverrides) {
+        CACHE.clear();
+        icons = new ModIcons(iconOverrides, itemIds(), creativeTabs());
+        RegistryAccess registries = server.registryAccess();
+        registries.registryOrThrow(Registries.BIOME).holders()
+                .forEach(biome -> biome(biome, biome.key().location().toString()));
+        registries.registryOrThrow(Registries.STRUCTURE).holders()
+                .forEach(structure -> destination(
+                        Destination.Kind.STRUCTURE, structure.key().location().toString(), Set.of()));
+        LOGGER.info("Resolved biome and structure menu icons: {}", icons.summary());
+    }
+
     public static synchronized void clear() {
         CACHE.clear();
+        icons = null;
+    }
+
+    private static List<String> itemIds() {
+        return BuiltInRegistries.ITEM.keySet().stream().map(ResourceLocation::toString).toList();
+    }
+
+    private static List<ModIcons.Tab> creativeTabs() {
+        return BuiltInRegistries.CREATIVE_MODE_TAB.holders()
+                .map(tab -> new ModIcons.Tab(tab.key().location().toString(),
+                        () -> BuiltInRegistries.ITEM.getKey(tab.value().getIconItem().getItem()).toString()))
+                .toList();
     }
 
     private static List<Destination> build(ServerLevel world, Destination.Kind kind) {
@@ -94,7 +130,8 @@ public final class Catalog {
     }
 
     private static Destination destination(Destination.Kind kind, String id, Set<String> tags) {
-        return new Destination(kind, id, tags, Icons.icon(kind, id, tags), tags.contains(Icons.OCEAN));
+        String icon = icons.resolve(kind, id, Icons.icon(kind, id, tags)).item();
+        return new Destination(kind, id, tags, icon, tags.contains(Icons.OCEAN));
     }
 
     private static Set<String> themes(Holder<Biome> biome, String id, Set<String> tags) {

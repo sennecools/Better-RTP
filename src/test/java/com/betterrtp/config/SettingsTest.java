@@ -24,7 +24,7 @@ class SettingsTest {
         Settings d = Settings.defaults();
         return new Settings(d.minRadius(), d.maxRadius(), d.samples(), d.warmupSeconds(), d.overrideRtp(),
                 d.reductionPerLevel(), d.maxReduction(), d.random(), d.biome(), d.structure(), d.tiers(),
-                new Patterns(Set.of(patterns)));
+                new Patterns(Set.of(patterns)), d.iconOverrides());
     }
 
     @Test
@@ -100,17 +100,17 @@ class SettingsTest {
         Rate r = d.random();
 
         assertThrows(IllegalArgumentException.class, () -> new Settings(100, 100, 32, 3, false, 0.005, 0.5,
-                r, r, r, d.tiers(), d.blacklist()));
+                r, r, r, d.tiers(), d.blacklist(), d.iconOverrides()));
         assertThrows(IllegalArgumentException.class, () -> new Settings(-1, 100, 32, 3, false, 0.005, 0.5,
-                r, r, r, d.tiers(), d.blacklist()));
+                r, r, r, d.tiers(), d.blacklist(), d.iconOverrides()));
         assertThrows(IllegalArgumentException.class, () -> new Settings(0, 100, 0, 3, false, 0.005, 0.5,
-                r, r, r, d.tiers(), d.blacklist()));
+                r, r, r, d.tiers(), d.blacklist(), d.iconOverrides()));
         assertThrows(IllegalArgumentException.class, () -> new Settings(0, 100, 32, -1, false, 0.005, 0.5,
-                r, r, r, d.tiers(), d.blacklist()));
+                r, r, r, d.tiers(), d.blacklist(), d.iconOverrides()));
         assertThrows(IllegalArgumentException.class, () -> new Settings(0, 100, 32, 3, false, Double.NaN, 0.5,
-                r, r, r, d.tiers(), d.blacklist()));
+                r, r, r, d.tiers(), d.blacklist(), d.iconOverrides()));
         assertThrows(IllegalArgumentException.class, () -> new Settings(0, 100, 32, 3, false, 0.005, 1.5,
-                r, r, r, d.tiers(), d.blacklist()));
+                r, r, r, d.tiers(), d.blacklist(), d.iconOverrides()));
         assertThrows(IllegalArgumentException.class, () -> blacklisting("stronghold"));
     }
 }

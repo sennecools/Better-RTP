@@ -99,6 +99,7 @@ public final class RtpCommands {
             source.sendFailure(Component.literal("Config not reloaded, previous settings kept: " + e.getMessage()));
             return 0;
         }
+        Catalog.reload(source.getServer(), config.get().iconOverrides());
         source.sendSuccess(() -> Component.literal("Better-RTP config reloaded."), true);
         return 1;
     }
