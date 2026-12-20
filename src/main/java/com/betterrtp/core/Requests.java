@@ -25,7 +25,7 @@ public final class Requests<C> {
         CompletableFuture<Boolean> refund(UUID player, long coins, UUID request);
     }
 
-    public enum Stage { WARMUP, CHECKING, SEARCHING, LANDING, CHARGING, TELEPORTING, DONE }
+    public enum Stage { WARMUP, SEARCHING, LANDING, CHARGING, TELEPORTING, DONE }
 
     public enum Admission { OK, BUSY, COOLDOWN }
 
@@ -156,7 +156,7 @@ public final class Requests<C> {
         }
         r.stage = stage;
         r.stagedAt = ticks;
-        r.searched |= stage.compareTo(Stage.CHECKING) >= 0;
+        r.searched |= stage.compareTo(Stage.SEARCHING) >= 0;
         return true;
     }
 

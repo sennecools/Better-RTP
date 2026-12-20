@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Balance and readiness are checked before the menu closes or warmup starts.
+- Errors before a search starts no longer apply the 10 second failure cooldown.
+- Search phase and progress show in the action bar, with a clickable cancel link and `/rtp cancel`.
 - Modded biomes and structures show an item from their own mod in the menu.
 - New `iconOverrides` setting to choose the icon of a biome or structure.
 

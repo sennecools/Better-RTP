@@ -17,10 +17,13 @@ import com.mojang.logging.LogUtils;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -39,6 +42,8 @@ public final class Controller {
     private static final long TIMEOUT_TICKS = 20 * 60;
     private static final double MOVE_LIMIT_SQR = 0.5 * 0.5;
     private static final long FAILURE_COOLDOWN_MILLIS = 10_000;
+    private static final int ACTION_BAR_INTERVAL = 10;
+    private static final String CANCEL_COMMAND = "/betterrtp cancel";
 
     private final ConfigStore store;
     private final Links links;
@@ -51,6 +56,7 @@ public final class Controller {
         final Settings settings;
         final ResourceKey<Level> dimension;
         final Vec3 origin;
+        final AtomicInteger progress = new AtomicInteger();
         int warmupTicks;
         int warmupTotal;
         int attempts;
@@ -107,38 +113,87 @@ public final class Controller {
     }
 
     public void start(ServerPlayer p, Destination d) {
+        start(p, d, () -> { }, () -> { });
+    }
+
+    /**
+     * Preflights availability, admission and balance before any menu closes or warmup starts; runs exactly one of
+     * the callbacks on the server thread and only begins the request after a passing preflight.
+     */
+    public void start(ServerPlayer p, Destination d, Runnable accepted, Runnable rejected) {
         UUID id = p.getUUID();
         Settings settings = settings();
         if (settings.blocked(d)) {
-            p.sendSystemMessage(Component.literal(d.name() + " is not available.").withStyle(ChatFormatting.RED));
+            refuse(p, d.name() + " is not available.", rejected);
             return;
         }
         boolean bypass = p.hasPermissions(BYPASS_LEVEL);
-        switch (requests.admit(id, bypass)) {
-            case BUSY -> {
-                p.sendSystemMessage(Component.literal("You already have a teleport in progress.").withStyle(ChatFormatting.RED));
-                return;
-            }
-            case COOLDOWN -> {
-                p.sendSystemMessage(Component.literal("You can teleport again in " + remaining(p) + "s.")
-                        .withStyle(ChatFormatting.RED));
-                return;
-            }
-            case OK -> {
-            }
+        if (!admitted(p, id, bypass, rejected)) {
+            return;
         }
         long price = links.economy() ? settings.price(d) : 0;
+        if (price == 0) {
+            accepted.run();
+            launch(p, d, settings, price, bypass);
+            return;
+        }
+        String unverified = "Couldn't confirm you have " + links.format(price) + " for this teleport. Nothing was charged.";
+        links.canAfford(id, price).whenComplete((ok, error) -> {
+            if (error != null) {
+                LOGGER.warn("Better-RTP balance preflight failed for {}", id, error);
+            }
+            p.server.execute(() -> {
+                if (p.hasDisconnected() || p.isRemoved()) {
+                    return;
+                }
+                if (!Boolean.TRUE.equals(ok)) {
+                    refuse(p, unverified, rejected);
+                } else if (admitted(p, id, bypass, rejected)) {
+                    accepted.run();
+                    launch(p, d, settings, price, bypass);
+                }
+            });
+        });
+    }
+
+    private boolean admitted(ServerPlayer p, UUID id, boolean bypass, Runnable rejected) {
+        return switch (requests.admit(id, bypass)) {
+            case BUSY -> {
+                refuse(p, "You already have a teleport in progress.", rejected);
+                yield false;
+            }
+            case COOLDOWN -> {
+                refuse(p, "You can teleport again in " + remaining(p) + "s.", rejected);
+                yield false;
+            }
+            case OK -> true;
+        };
+    }
+
+    private static void refuse(ServerPlayer p, String reason, Runnable rejected) {
+        p.sendSystemMessage(Component.literal(reason).withStyle(ChatFormatting.RED));
+        rejected.run();
+    }
+
+    private void launch(ServerPlayer p, Destination d, Settings settings, long price, boolean bypass) {
         int warmup = bypass ? 0 : settings.warmupSeconds() * 20;
-        Request<Job> r = requests.begin(id, d, price, bypass, new Job(p, settings, warmup)).orElseThrow();
+        Request<Job> r = requests.begin(p.getUUID(), d, price, bypass, new Job(p, settings, warmup)).orElse(null);
+        if (r == null) {
+            return;
+        }
         String cost = price > 0 ? " for " + links.format(price) : "";
         if (warmup > 0) {
-            p.sendSystemMessage(Component.literal("Teleporting to " + d.name() + cost + " in " + settings.warmupSeconds()
-                    + "s. Don't move.").withStyle(ChatFormatting.GOLD));
+            startingMessage(p, "Teleporting to " + d.name() + cost + " in " + settings.warmupSeconds() + "s. Don't move.");
         } else {
-            p.sendSystemMessage(Component.literal("Searching for " + d.name() + cost
-                    + (bypass ? "..." : "... Stay still.")).withStyle(ChatFormatting.GOLD));
-            prepare(r);
+            startingMessage(p, "Searching for " + d.name() + cost + (bypass ? "..." : "... Stay still."));
+            search(r);
         }
+    }
+
+    private static void startingMessage(ServerPlayer p, String text) {
+        p.sendSystemMessage(Component.literal(text).withStyle(ChatFormatting.GOLD)
+                .append(Component.literal(" [Cancel]").withStyle(Style.EMPTY.withColor(ChatFormatting.RED)
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, CANCEL_COMMAND)))));
     }
 
     public void tick() {
@@ -155,14 +210,20 @@ public final class Controller {
                 warmup(r);
             } else if (requests.age(r) > TIMEOUT_TICKS) {
                 fail(r, "Teleport timed out.");
+            } else {
+                showProgress(r);
             }
         }
     }
 
-    public void cancel(ServerPlayer p) {
+    /** Cancels the player's request; false when nothing was in progress. */
+    public boolean cancel(ServerPlayer p) {
         Optional<Request<Job>> live = requests.active(p.getUUID());
         boolean paid = live.map(Request::paid).orElse(false);
-        requests.cancel(p.getUUID()).ifPresent(r -> tell(r, "Teleport cancelled.", paid));
+        return requests.cancel(p.getUUID()).map(r -> {
+            tell(r, "Teleport cancelled.", paid);
+            return true;
+        }).orElse(false);
     }
 
     public void damage(ServerPlayer p) {
@@ -208,10 +269,7 @@ public final class Controller {
         Job job = r.context();
         ServerPlayer p = job.entity;
         if (job.warmupTicks <= 0) {
-            p.displayClientMessage(Component.literal("Searching for " + r.destination().name()
-                            + (r.bypass() ? "..." : "... Stay still."))
-                    .withStyle(ChatFormatting.GOLD), true);
-            prepare(r);
+            search(r);
             return;
         }
         if (job.warmupTicks % 20 == 0) {
@@ -232,25 +290,25 @@ public final class Controller {
         }
     }
 
-    private void prepare(Request<Job> r) {
-        if (r.price() == 0) {
-            search(r);
+    private void showProgress(Request<Job> r) {
+        long age = requests.age(r);
+        if (age != 1 && age % ACTION_BAR_INTERVAL != 0) {
             return;
         }
-        requests.stage(r, Stage.CHECKING);
-        String unverified = "Couldn't confirm you have " + links.format(r.price()) + " for this teleport. Nothing was charged.";
-        requests.await(r, links.canAfford(r.player(), r.price()),
-                ok -> {
-                    if (Boolean.TRUE.equals(ok)) {
-                        search(r);
-                    } else {
-                        fail(r, unverified);
-                    }
-                },
-                error -> {
-                    LOGGER.warn("Better-RTP balance check failed for request {}", r.id(), error);
-                    fail(r, unverified);
-                });
+        Job job = r.context();
+        String phase = switch (r.stage()) {
+            case SEARCHING -> "Searching for " + r.destination().name() + " " + job.progress.get() + "%"
+                    + (job.attempts > 1 ? " (attempt " + job.attempts + "/" + ATTEMPTS + ")" : "");
+            case LANDING -> "Checking landing spot for " + r.destination().name();
+            case CHARGING -> "Charging for " + r.destination().name();
+            case TELEPORTING -> "Teleporting to " + r.destination().name();
+            default -> null;
+        };
+        if (phase == null) {
+            return;
+        }
+        job.entity.displayClientMessage(Component.literal(phase + " - " + CANCEL_COMMAND + " to cancel")
+                .withStyle(ChatFormatting.GOLD), true);
     }
 
     private void search(Request<Job> r) {
@@ -261,7 +319,9 @@ public final class Controller {
             return;
         }
         job.attempts++;
-        requests.await(r, search.find(level, job.originX(), job.originZ(), r.destination(), job.settings, r::closed),
+        job.progress.set(0);
+        requests.await(r, search.find(level, job.originX(), job.originZ(), r.destination(), job.settings, r::closed,
+                        value -> job.progress.accumulateAndGet(value, Math::max)),
                 found -> found.ifPresentOrElse(c -> land(r, c), () -> fail(r, "No " + r.destination().name()
                         + " found nearby.")),
                 error -> crash(r, "search", error));

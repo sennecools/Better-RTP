@@ -27,6 +27,7 @@ get sent there. Biomes and structures from mods and datapacks show up automatica
 - **Structure tiers:** make end cities, strongholds or boss structures cost more.
 - **Blacklist** destinations by ID, tag or wildcard.
 - **Warmup** that cancels when a player moves or takes damage.
+- **Search progress** in the action bar, with a clickable cancel link or `/rtp cancel`.
 - **Safer landings:** avoids lava, fire and other common hazards.
 
 ## Screenshots
@@ -42,6 +43,7 @@ get sent there. Biomes and structures from mods and datapacks show up automatica
 | Command | What it does |
 |---|---|
 | `/rtp` | Open the menu |
+| `/rtp cancel` | Cancel your teleport in progress |
 | `/rtp random` | Teleport to a random spot |
 | `/rtp biome <id>` | Go to a biome, e.g. `minecraft:cherry_grove` |
 | `/rtp structure <id>` | Go near a structure, e.g. `minecraft:mansion` |

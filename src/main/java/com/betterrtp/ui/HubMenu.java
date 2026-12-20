@@ -42,7 +42,7 @@ final class HubMenu extends ChestMenu {
     private final ServerPlayer player;
     private final Controller controller;
     private final ServerLevel level;
-    private final ClickGuard guard;
+    private ClickGuard guard;
     private final Map<Integer, IntConsumer> buttons = new HashMap<>();
     private Listing listing;
     private String mod;
@@ -265,10 +265,14 @@ final class HubMenu extends ChestMenu {
             render();
             return;
         }
-        leave(() -> {
-            player.closeContainer();
-            controller.start(player, destination);
-        });
+        guard.seal();
+        controller.start(player, destination,
+                () -> leave(player::closeContainer),
+                () -> {
+                    guard = new ClickGuard(player.server.getTickCount());
+                    Menus.sound(player, SoundEvents.VILLAGER_NO, 1.0F);
+                    render();
+                });
     }
 
     private void search(String query) {

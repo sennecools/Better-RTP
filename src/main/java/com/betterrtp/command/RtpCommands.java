@@ -49,6 +49,8 @@ public final class RtpCommands {
                     Menus.open(context.getSource().getPlayerOrException(), controller.get());
                     return 1;
                 })
+                .then(literal("cancel")
+                        .executes(context -> cancel(context.getSource(), controller.get())))
                 .then(literal("random")
                         .executes(context -> start(context.getSource(), controller.get(), Destination.random())))
                 .then(targeted("biome", Destination.Kind.BIOME, controller))
@@ -89,6 +91,14 @@ public final class RtpCommands {
         }
         controller.start(source.getPlayerOrException(), destination);
         return 1;
+    }
+
+    private static int cancel(CommandSourceStack source, Controller controller) throws CommandSyntaxException {
+        if (controller.cancel(source.getPlayerOrException())) {
+            return 1;
+        }
+        source.sendFailure(Component.literal("You have no teleport in progress."));
+        return 0;
     }
 
     private static int reload(CommandSourceStack source, ConfigStore config) {

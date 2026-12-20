@@ -331,11 +331,11 @@ class RequestsTest {
     }
 
     @Test
-    void cancelledBalanceCheckStartsFailureCooldown() {
+    void failedWarmupHasNoFailureCooldown() {
         Request<String> r = begin(alice, 50);
-        requests.stage(r, Stage.CHECKING);
-        requests.cancel(alice);
-        assertEquals(FAIL_MS, requests.remainingMillis(alice));
+        requests.finish(r, Outcome.FAILED);
+        assertEquals(0, requests.remainingMillis(alice));
+        assertEquals(Admission.OK, requests.admit(alice, false));
     }
 
     @Test

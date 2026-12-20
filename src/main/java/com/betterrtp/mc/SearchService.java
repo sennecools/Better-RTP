@@ -23,6 +23,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntConsumer;
 import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
 import net.minecraft.core.Holder;
@@ -61,11 +62,13 @@ public final class SearchService {
     }
 
     public CompletableFuture<Optional<Candidate>> find(ServerLevel world, int originX, int originZ, Destination d,
-                                                       Settings settings, BooleanSupplier cancelled) {
+                                                       Settings settings, BooleanSupplier cancelled,
+                                                       IntConsumer progress) {
         MinecraftServer server = world.getServer();
         if (!server.isSameThread()) throw new IllegalStateException("SearchService.find must run on the server thread");
         CompletableFuture<Optional<Candidate>> result = new CompletableFuture<>();
         if (closed) {
+            report(progress, 100);
             result.complete(Optional.empty());
             return result;
         }
@@ -74,6 +77,7 @@ public final class SearchService {
         WorldBorder border = world.getWorldBorder();
         Bounds bounds = Bounds.inside(border.getMinX(), border.getMinZ(), border.getMaxX(), border.getMaxZ(), BORDER_MARGIN);
         if (bounds.empty()) {
+            report(progress, 100);
             result.complete(Optional.empty());
             return result;
         }
@@ -84,9 +88,9 @@ public final class SearchService {
                 d.kind() + "|" + d.id() + "|" + annulus);
         try {
             switch (d.kind()) {
-                case RANDOM -> randomSpot(world, annulus, d, settings, budget, result);
-                case BIOME -> biomeSpot(world, annulus, d, settings, budget, key, result);
-                case STRUCTURE -> structureSpot(world, annulus, d, budget, key, result);
+                case RANDOM -> randomSpot(world, annulus, d, settings, budget, progress, result);
+                case BIOME -> biomeSpot(world, annulus, d, settings, budget, key, progress, result);
+                case STRUCTURE -> structureSpot(world, annulus, d, budget, key, progress, result);
             }
         } catch (RuntimeException e) {
             result.completeExceptionally(e);
@@ -105,24 +109,32 @@ public final class SearchService {
     }
 
     private void randomSpot(ServerLevel world, Annulus annulus, Destination d, Settings settings, Budget budget,
-                            CompletableFuture<Optional<Candidate>> result) {
+                            IntConsumer progress, CompletableFuture<Optional<Candidate>> result) {
         BiomeProbe probe = new BiomeProbe(world);
+        report(progress, 5);
         offThread(world, result, () -> {
             RandomGenerator random = new SplittableRandom();
             for (int i = 0; i < settings.samples() && !budget.exhausted(); i++) {
+                report(progress, 5 + (int) (90L * i / settings.samples()));
                 Optional<Candidate> point = annulus.sample(random, SAMPLE_ATTEMPTS);
                 if (point.isEmpty()) return Optional.empty();
                 Optional<Holder<Biome>> ground = probe.ground(point.get().x(), point.get().z());
-                if (ground.isPresent() && (d.ocean() || !ground.get().is(BiomeTags.IS_OCEAN))) return point;
+                if (ground.isPresent() && (d.ocean() || !ground.get().is(BiomeTags.IS_OCEAN))) {
+                    report(progress, 100);
+                    return point;
+                }
             }
+            report(progress, 100);
             return Optional.empty();
         });
     }
 
     private void biomeSpot(ServerLevel world, Annulus annulus, Destination d, Settings settings, Budget budget,
-                           CandidateCache.Key key, CompletableFuture<Optional<Candidate>> result) {
+                           CandidateCache.Key key, IntConsumer progress,
+                           CompletableFuture<Optional<Candidate>> result) {
         Optional<Candidate> cached = biomes.poll(key);
         if (cached.isPresent()) {
+            report(progress, 100);
             result.complete(cached);
             return;
         }
@@ -131,15 +143,18 @@ public final class SearchService {
                 .filter(biome -> id != null && biome.is(id))
                 .collect(Collectors.toUnmodifiableSet());
         if (targets.isEmpty()) {
+            report(progress, 100);
             result.complete(Optional.empty());
             return;
         }
         BiomeProbe probe = new BiomeProbe(world);
         boolean underground = d.tags().contains(UNDERGROUND);
+        report(progress, 5);
         offThread(world, result, () -> {
             RandomGenerator random = new SplittableRandom();
             List<Candidate> hits = new ArrayList<>();
             for (int i = 0; i < settings.samples() && hits.size() < BIOME_POOL && !budget.exhausted(); i++) {
+                report(progress, 5 + (int) (90L * i / settings.samples()));
                 Optional<Candidate> point = annulus.sample(random, SAMPLE_ATTEMPTS);
                 if (point.isEmpty()) break;
                 int x = point.get().x();
@@ -148,6 +163,7 @@ public final class SearchService {
                     hits.add(point.get());
                 }
             }
+            report(progress, 100);
             if (hits.isEmpty()) return Optional.empty();
             if (hits.size() > 1) biomes.put(key, hits.subList(1, hits.size()));
             return Optional.of(hits.getFirst());
@@ -155,50 +171,65 @@ public final class SearchService {
     }
 
     private void structureSpot(ServerLevel world, Annulus annulus, Destination d, Budget budget,
-                               CandidateCache.Key key, CompletableFuture<Optional<Candidate>> result) {
+                               CandidateCache.Key key, IntConsumer progress,
+                               CompletableFuture<Optional<Candidate>> result) {
+        report(progress, 5);
         Optional<StructureProbe> found = StructureProbe.of(world, d.id());
         if (found.isEmpty() || structures.exhausted(key)) {
+            report(progress, 100);
             result.complete(Optional.empty());
             return;
         }
         StructureProbe probe = found.get();
-        if (verifyNext(world, probe, annulus, key, budget, STRUCTURE_VERIFICATIONS, result)) return;
+        if (verifyNext(world, probe, annulus, key, budget, STRUCTURE_VERIFICATIONS, progress, result)) return;
         BiomeProbe biomesProbe = new BiomeProbe(world);
         CompletableFuture<Boolean> planned = new CompletableFuture<>();
         offThread(world, planned, () -> {
+            report(progress, 10);
             List<StructureProbe.Site> sites =
                     probe.sites(annulus, biomesProbe, new SplittableRandom(), STRUCTURE_SITES, budget);
             if (sites.isEmpty()) {
+                report(progress, 100);
                 if (!budget.exhausted()) structures.put(key, List.of());
                 return false;
             }
             structures.put(key, sites);
+            report(progress, 50);
             return true;
         });
         planned.whenComplete((ready, error) -> {
             if (error != null) {
                 result.completeExceptionally(error);
-            } else if (!ready || !verifyNext(world, probe, annulus, key, budget, STRUCTURE_VERIFICATIONS, result)) {
+            } else if (!ready || !verifyNext(world, probe, annulus, key, budget, STRUCTURE_VERIFICATIONS, progress, result)) {
+                report(progress, 100);
                 result.complete(Optional.empty());
             }
         });
     }
 
     private boolean verifyNext(ServerLevel world, StructureProbe probe, Annulus annulus, CandidateCache.Key key,
-                               Budget budget, int left, CompletableFuture<Optional<Candidate>> result) {
+                               Budget budget, int left, IntConsumer progress,
+                               CompletableFuture<Optional<Candidate>> result) {
         if (left <= 0 || budget.exhausted()) return false;
         Optional<StructureProbe.Site> site = structures.poll(key);
         if (site.isEmpty()) return false;
+        report(progress, 50 + (int) (45L * (STRUCTURE_VERIFICATIONS - left) / STRUCTURE_VERIFICATIONS));
         probe.verify(world, site.get(), annulus, executor).whenComplete((found, error) -> {
             if (error != null) {
                 result.completeExceptionally(error);
             } else if (found.isPresent()) {
+                report(progress, 100);
                 result.complete(found);
-            } else if (!verifyNext(world, probe, annulus, key, budget, left - 1, result)) {
+            } else if (!verifyNext(world, probe, annulus, key, budget, left - 1, progress, result)) {
+                report(progress, 100);
                 result.complete(Optional.empty());
             }
         });
         return true;
+    }
+
+    private static void report(IntConsumer progress, int percent) {
+        progress.accept(Math.max(0, Math.min(100, percent)));
     }
 
     private <T> void offThread(ServerLevel world, CompletableFuture<T> result, Callable<T> task) {
