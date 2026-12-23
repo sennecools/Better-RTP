@@ -41,9 +41,9 @@ get sent there. Biomes and structures from mods and datapacks show up automatica
 
 ## Screenshots
 
-| Hub | Structure search |
+| Hub | Structures button |
 |:-:|:-:|
-| ![The /rtp hub menu](docs/screenshots/rtp-hub.png) | ![Structure search entry with its tooltip](docs/screenshots/rtp-structures.png) |
+| ![The /rtp hub menu](docs/screenshots/rtp-hub.png) | ![The hub with the Structures button hovered, showing its tooltip](docs/screenshots/rtp-structures.png) |
 
 ![Biome list with a price and a level-based cooldown tooltip](docs/screenshots/rtp-biomes.png)
 
