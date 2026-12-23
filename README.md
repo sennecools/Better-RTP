@@ -34,7 +34,7 @@ get sent there. Biomes and structures from mods and datapacks show up automatica
 - **Structure tiers:** make end cities, strongholds or boss structures cost more.
 - **Blacklist** destinations by ID, tag or wildcard.
 - **Warmup** that cancels when a player moves or takes damage.
-- **Search progress** in the action bar, with a clickable cancel link or `/rtp cancel`.
+- **Search progress** in the action bar. Cancel with the link in chat or `/rtp cancel`.
 - **Safer landings:** avoids lava, fire and other common hazards.
 
 ## Screenshots
@@ -52,7 +52,7 @@ The biome list comes from a modded server with its own prices, so yours will loo
 You need a working NeoForge 1.21.1 server. If you don't have one yet, start with the
 [NeoForge server guide](https://docs.neoforged.net/user/docs/server/).
 
-1. **Add the mod.** Stop the server and put the Better-RTP JAR from the
+1. **Add the mod.** Stop the server and put `betterrtp-neoforge-1.21.1-<version>.jar` from the
    [releases page](https://github.com/sennecools/Better-RTP/releases) in the server's `mods/` folder.
 2. **Start the server.** This creates `config/betterrtp.json` with the default settings.
 3. **Join and run `/rtp`.** To change a setting, edit the config file and run `/betterrtp reload`.
