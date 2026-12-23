@@ -5,11 +5,13 @@
 
 **A random teleport menu with biome and structure search for NeoForge servers.**
 
-[![Minecraft version](https://img.shields.io/badge/minecraft-1.21.1-62B47A)](https://github.com/sennecools/Better-RTP)
-[![Loader](https://img.shields.io/badge/loader-NeoForge-F16436)](https://github.com/sennecools/Better-RTP)
-![Side](https://img.shields.io/badge/side-server--side-4FACFE)
-[![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
-[![Build](https://github.com/sennecools/Better-RTP/actions/workflows/build.yml/badge.svg)](https://github.com/sennecools/Better-RTP/actions/workflows/build.yml)
+[![CI](https://github.com/sennecools/Better-RTP/actions/workflows/ci.yml/badge.svg)](https://github.com/sennecools/Better-RTP/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/sennecools/Better-RTP?label=version&color=blue)](https://github.com/sennecools/Better-RTP/releases)
+
+[![Minecraft 1.21.1](https://img.shields.io/badge/minecraft-1.21.1-62B47A)](#quick-start)
+[![Loader: NeoForge](https://img.shields.io/badge/loader-NeoForge-F16436)](#quick-start)
+[![Side: server](https://img.shields.io/badge/side-server--side-4FACFE)](#quick-start)
+[![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
 </div>
 
@@ -47,13 +49,14 @@ get sent there. Biomes and structures from mods and datapacks show up automatica
 
 The biome list comes from a modded server with its own prices, so yours will look different.
 
-## Installation
+## Quick Start
 
 You need a working NeoForge 1.21.1 server. If you don't have one yet, start with the
 [NeoForge server guide](https://docs.neoforged.net/user/docs/server/).
 
 1. **Add the mod.** Stop the server and put `betterrtp-neoforge-1.21.1-<version>.jar` from the
-   [releases page](https://github.com/sennecools/Better-RTP/releases) in the server's `mods/` folder.
+   [releases page](https://github.com/sennecools/Better-RTP/releases) or
+   [Modrinth](https://modrinth.com/mod/better-rtp-server) in the server's `mods/` folder.
 2. **Start the server.** This creates `config/betterrtp.json` with the default settings.
 3. **Join and run `/rtp`.** To change a setting, edit the config file and run `/betterrtp reload`.
 
@@ -131,6 +134,30 @@ These keys are used inside `random`, `biome`, `structure` and `tiers`:
 | `name` | Tiers only: a unique name for you to recognise the tier. |
 | `match` | Tiers only: the structures in this tier, as one or more of the patterns below. |
 
+### Examples
+
+Change these keys in your existing file and keep the rest as it is.
+
+Search farther away and try more spots, which helps with rare biomes:
+
+```json
+"minRadius": 2000,
+"maxRadius": 20000,
+"samples": 128,
+```
+
+Turn off the random teleport, mansions and every village:
+
+```json
+"blacklist": ["betterrtp:random", "minecraft:mansion", "#minecraft:village"],
+```
+
+Give one structure its own price and cooldown by adding this line at the top of the `tiers` list:
+
+```json
+{ "name": "mansion", "price": 3000, "cooldownSeconds": 1200, "match": ["minecraft:mansion"] },
+```
+
 ### Patterns
 
 `blacklist` and `match` accept these patterns, where `*` stands for any text:
@@ -194,7 +221,21 @@ Part of a small set of server-side mods that work alone and pick each other up w
 
 ## Building
 
-With Java 21, run `./gradlew build`. The JAR ends up in `build/libs/`. Use the one without `-sources` in its name.
+You need Git and JDK 21.
+
+```sh
+git clone https://github.com/sennecools/Better-RTP.git
+cd Better-RTP
+./gradlew build
+```
+
+This also runs the unit tests. The mod is `build/libs/betterrtp-neoforge-1.21.1-<version>.jar`, not the one ending in
+`-sources.jar`. On Windows, use `gradlew.bat` instead of `./gradlew`.
+
+| Task | What it does |
+|---|---|
+| `./gradlew test` | Run only the unit tests |
+| `./gradlew runServer` | Start a development server with the mod loaded |
 
 ## License
 
